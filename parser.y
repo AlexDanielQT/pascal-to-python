@@ -11,7 +11,7 @@ extern int yylineno;
 
 int line_num = 1;
 int indent_level = 0;
-char current_function[256] = "";
+char *current_function = NULL;
 int label_counter = 0;
 int if_counter = 0;
 
@@ -56,6 +56,8 @@ void process_variable_list_for_declaration(char* var_list, char* type_str);
 %type <str> identifier_list    /* AGREGAR ESTA LÍNEA */
 
 /* Precedencia y asociatividad */
+%precedence IF_WITHOUT_ELSE
+%precedence ELSE
 %right ASSIGN
 %left OR
 %left AND
@@ -85,7 +87,7 @@ program:
     ;
 
 uses_clause:
-    /* vacío */
+    %empty
     | USES identifier_list SEMICOLON
     {
         fprintf(output_file, "# Uses clause - importaciones no traducidas\n\n");
@@ -93,7 +95,7 @@ uses_clause:
     ;
 
 declarations:
-    /* vacío */
+    %empty
     | declarations variable_declaration_block
     | declarations function_declaration
     | declarations procedure_declaration
@@ -200,8 +202,7 @@ function_declaration:
     FUNCTION IDENTIFIER
     {
         fprintf(output_file, "def %s(", $2);
-        strcpy(current_function, $2);
-        free($2);
+        current_function = $2;
     }
     formal_parameter_list COLON type SEMICOLON
     {
@@ -217,7 +218,8 @@ function_declaration:
         fprintf(output_file, "return result\n");
         indent_level--;
         fprintf(output_file, "\n");
-        strcpy(current_function, "");
+        free(current_function);
+        current_function = NULL;
     }
     ;
 
@@ -250,7 +252,7 @@ procedure_body:
     ;
 
 local_declarations:
-    /* vacío */
+    %empty
     | local_declarations local_variable_declaration_block
     | local_declarations local_const_declaration_block
     ;
@@ -299,7 +301,7 @@ local_variable_declaration:
     ;
 
 formal_parameter_list:
-    /* vacío */
+    %empty
     | LPAREN parameter_sections RPAREN
     ;
 
@@ -445,7 +447,6 @@ compound_statement:
 statement_sequence:
     statement
     | statement_sequence SEMICOLON statement
-    | statement_sequence SEMICOLON
     ;
 
 statement:
@@ -456,7 +457,7 @@ statement:
     ;
 
 empty_statement:
-    /* vacío */
+    %empty
     {
         generate_indent();
         fprintf(output_file, "pass\n");
@@ -500,21 +501,15 @@ if_statement:
         fprintf(output_file, ":\n");
         indent_level++;
     }
-    statement
+    statement optional_else
     {
         indent_level--;
     }
-    | IF
-    {
-        generate_indent();
-        fprintf(output_file, "if ");
-    }
-    expression THEN
-    {
-        fprintf(output_file, ":\n");
-        indent_level++;
-    }
-    statement ELSE
+    ;
+
+optional_else:
+    %empty %prec IF_WITHOUT_ELSE
+    | ELSE
     {
         indent_level--;
         generate_indent();
@@ -522,9 +517,6 @@ if_statement:
         indent_level++;
     }
     statement
-    {
-        indent_level--;
-    }
     ;
 
 case_statement:
@@ -596,7 +588,7 @@ case_label:
     ;
 
 case_else_part:
-    /* vacío */
+    %empty
     | ELSE
     {
         generate_indent();
@@ -656,7 +648,7 @@ try_except_finally_statement:
     ;
 
 except_part:
-    /* vacío */
+    %empty
     | EXCEPT
     {
         indent_level--;
@@ -671,7 +663,7 @@ except_part:
     ;
 
 finally_part:
-    /* vacío */
+    %empty
     | FINALLY
     {
         generate_indent();
@@ -687,7 +679,6 @@ finally_part:
 simple_statement:
     assignment_statement
     | procedure_statement
-    | empty_statement
     ;
 
 assignment_statement:
@@ -701,7 +692,7 @@ variable_reference:
     IDENTIFIER
     {
         generate_indent();
-        if (strlen(current_function) > 0 && strcmp($1, current_function) == 0) {
+        if (current_function && strcmp($1, current_function) == 0) {
             fprintf(output_file, "result = ");
         } else {
             fprintf(output_file, "%s = ", $1);
@@ -751,10 +742,13 @@ for_statement:
         fprintf(output_file, "for %s in range(", $2);
         free($2);
     }
-    expression TO expression DO
+    expression TO
     {
-        fprintf(output_file, ", ");
-        fprintf(output_file, " + 1):\n");
+        fprintf(output_file, ", (");
+    }
+    expression DO
+    {
+        fprintf(output_file, ") + 1):\n");
         indent_level++;
     }
     statement
@@ -912,7 +906,7 @@ input_variable:
 
 
 actual_parameter_list:
-    /* vacío */
+    %empty
     | actual_parameter_sequence
     ;
 

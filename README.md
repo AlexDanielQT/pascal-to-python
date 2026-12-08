@@ -1,191 +1,29 @@
 # Traductor Pascal a Python
 
-## Descripción
+Proyecto académico de compiladores. El analizador léxico de Flex reconoce los tokens y las acciones de la gramática de Bison escriben Python durante el análisis sintáctico. El programa permite inspeccionar cómo una asignación al nombre de una función se convierte en su valor de retorno y cómo un bucle inclusivo se expresa con `range`.
 
-Este proyecto implementa un traductor automático de Pascal a Python utilizando técnicas formales de análisis léxico y sintáctico. El traductor está desarrollado con **Flex** (analizador léxico) y **GNU Bison** (analizador sintáctico), generando código Python 3.x ejecutable que preserva la semántica operacional del programa fuente.
+## Compilar y traducir un ejemplo
 
-## Características Principales
+Desde la raíz del clon, con GCC, Flex, Bison, la biblioteca libfl y GNU Make 4.3 o posterior en Linux, ejecuta lo siguiente. Python 3 permite ejecutar el resultado y las pruebas.
 
-- **Análisis Léxico**: Procesamiento de 65+ tipos de tokens Pascal
-- **Análisis Sintáctico**: Gramática LALR(1) con 40+ no terminales y 120+ producciones
-- **Traducción Semántica**: Preservación de la funcionalidad del código original
-- **Construcciones Soportadas**:
-  - Declaraciones de variables y constantes
-  - Funciones y procedimientos
-  - Estructuras de control (if/else, while, for, repeat-until)
-  - Operaciones de entrada/salida
-  - Arrays y tipos básicos
-  - Operadores aritméticos, lógicos y relacionales
-
-## Requisitos del Sistema
-
-- **Sistema Operativo**: Linux (Ubuntu 22.04 LTS recomendado)
-- **Compilador**: GCC 11.4.0 o superior
-- **Herramientas**:
-  - Flex 2.6.4 o superior
-  - GNU Bison 3.8.2 o superior
-  - Make
-
-### Instalación de Dependencias (Ubuntu/Debian)
-
-```bash
-sudo apt update
-sudo apt install flex bison gcc make
+```sh
+make -j4
+./pascal2python ejemplo.pas ejemplo.py
+python3 ejemplo.py
+make test
 ```
 
-## Estructura del Proyecto
+El ejemplo imprime la rama elegida para `x < y`, los valores de `x` de 10 a 14 y cinco iteraciones. El segundo argumento es opcional y su valor por defecto es `salida.py`. El traductor prepara un archivo temporal junto al destino y lo publica cuando el análisis y la escritura terminan correctamente.
 
-```
-pascal-to-python/
-├── Makefile          # Archivo de construcción
-├── lexer.l           # Especificación del analizador léxico (Flex)
-├── parser.y          # Especificación del analizador sintáctico (Bison)
-├── main.c            # Programa principal
-├── Fermat.pas        # Programa de ejemplo
-├── README.md         # Este archivo
-└── salida.py         # Código Python generado (se crea automáticamente)
-```
+## Alcance comprobado
 
-## Compilación y Uso
+El ejemplo finito ejercita variables, cadenas entre comillas simples, booleanos, `if/else`, `while`, `for ... to` y `writeln`. `Fermat.pas` añade funciones con parámetros, entrada por teclado y bucles anidados. La suite compila el Python generado para Fermat. Su bucle principal es deliberadamente infinito.
 
-### 1. Compilar el Traductor
+El traductor cubre un subconjunto de Pascal. Ciertas construcciones tienen acciones parciales, entre ellas punteros y registros. Las cláusulas `uses` se conservan como comentarios. Revisar la salida antes de ejecutarla con otros programas.
 
-```bash
-make clean
-make
-```
+## Evolución
 
-### 2. Traducir un Programa Pascal
-
-```bash
-./pascal2python nombre_programa.pas
-```
-
-### 3. Ver el Código Python Generado
-
-```bash
-cat salida.py
-```
-
-### Ejemplo Completo
-
-```bash
-# Limpiar archivos anteriores
-make clean
-
-# Compilar el traductor
-make
-
-# Traducir el programa de ejemplo
-./pascal2python Fermat.pas
-
-# Mostrar el código Python generado
-cat salida.py
-
-# Ejecutar el código Python (opcional)
-python3 salida.py
-```
-
-## Programa de Ejemplo
-
-El proyecto incluye `Fermat.pas`, un programa que busca soluciones a la ecuación de Fermat:
-
-```pascal
-program FermatHelloWorld;
-uses crt;
-var
-  n, total, x, y, z: integer;
-
-function exp(i, n: integer): integer;
-var
-  ans, j: integer;
-begin
-  ans := 1;
-  for j := 1 to n do
-  begin
-    ans := ans * i;
-  end;
-  exp := ans;
-end;
-
-begin
-  clrscr;
-  readln(n);
-  total := 3;
-  while true do
-  begin
-    for x := 1 to total - 2 do
-      for y := 1 to total - x - 1 do
-      begin
-        z := total - x - y;
-        if exp(x, n) + exp(y, n) = exp(z, n) then
-          writeln("hola, mundo");
-      end;
-    total := total + 1;
-  end;
-end.
-```
-
-## Mapeo de Tipos Pascal-Python
-
-| Tipo Pascal | Equivalente Python | Valor Inicial |
-|-------------|-------------------|---------------|
-| `integer`   | `int`             | `0`           |
-| `real`      | `float`           | `0.0`         |
-| `boolean`   | `bool`            | `False`       |
-| `string`    | `str`             | `""`          |
-| `char`      | `str`             | `""`          |
-| `array`     | `list`            | `[]`          |
-
-## Transformaciones Específicas
-
-### Funciones Pascal
-- Manejo automático de la asignación al nombre de función
-- Conversión a funciones Python con `return`
-- Inicialización automática de variables de retorno
-
-### Bucles For
-- Conversión de bucles inclusivos Pascal a `range()` Python
-- Manejo correcto de bucles `downto`
-
-### Entrada/Salida
-- `readln()` → `input()` con conversión automática de tipos
-- `writeln()` → `print()`
-- `clrscr` → `os.system('clear')`
-
-## Rendimiento
-
-- **Precisión Sintáctica**: 100%
-- **Precisión Semántica**: 95%
-- **Fidelidad Funcional**: 93%
-- **Tiempo de Traducción**: 0.8ms por línea de código
-- **Complejidad Temporal**: O(n) donde n es el tamaño del programa
-
-## Limitaciones Conocidas
-
-1. **Arrays multidimensionales**: Soporte parcial para más de dos dimensiones
-2. **Records anidados**: Manejo limitado de estructuras complejas
-3. **Punteros**: Operaciones de punteros no implementadas
-4. **Archivos**: Operaciones de archivo Pascal no traducidas
-5. **Bibliotecas**: Cláusulas `uses` no mapeadas a importaciones Python
-
-Estas limitaciones afectan aproximadamente el 7% de los programas Pascal típicos.
-
-## Desarrollo
-
-### Arquitectura del Traductor
-
-El traductor implementa una arquitectura de tres fases:
-
-1. **Análisis Léxico** (Flex): Tokenización del código Pascal
-2. **Análisis Sintáctico** (Bison): Construcción del AST
-3. **Generación de Código**: Traducción a Python
-
-### Modificar el Traductor
-
-- **Agregar tokens**: Modificar `lexer.l`
-- **Extender gramática**: Modificar `parser.y`
-- **Cambiar generación**: Modificar las acciones semánticas en `parser.y`
+La revisión asistida por IA corrigió la emisión de límites de `for` y la asociación de `else`, protegió el archivo de salida ante errores y añadió pruebas de extremo a extremo. Los ejemplos y la gramática proceden del proyecto académico original.
 
 ## Autores
 
@@ -202,7 +40,7 @@ El traductor implementa una arquitectura de tres fases:
 
 ## Licencia
 
-Este proyecto fue desarrollado con fines académicos como parte del curso de Compiladores en la Universidad Nacional del Altiplano.
+La licencia MIT se conserva en el archivo LICENSE.
 
 ## Referencias
 

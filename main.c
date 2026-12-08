@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "parser.tab.h"
 
 extern int yyparse();
@@ -39,29 +41,54 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     
-    // Abrir archivo de salida
-    output_file = fopen(output_filename, "w");
+    struct stat origen, destino;
+    if (fstat(fileno(yyin), &origen) != 0) {
+        perror("No se pudo comprobar el archivo de entrada");
+        fclose(yyin);
+        return 1;
+    }
+    if (stat(output_filename, &destino) == 0 &&
+        (!S_ISREG(destino.st_mode) ||
+         (origen.st_dev == destino.st_dev && origen.st_ino == destino.st_ino))) {
+        fprintf(stderr, "Elija un archivo de salida regular distinto de la entrada.\n");
+        fclose(yyin);
+        return 1;
+    }
+
+    size_t longitud = strlen(output_filename) + sizeof(".XXXXXX");
+    char *temporal = malloc(longitud);
+    if (!temporal) {
+        fclose(yyin);
+        return 1;
+    }
+    snprintf(temporal, longitud, "%s.XXXXXX", output_filename);
+    int fd = mkstemp(temporal);
+    if (fd < 0) {
+        perror("No se pudo crear la salida temporal");
+        free(temporal);
+        fclose(yyin);
+        return 1;
+    }
+    output_file = fdopen(fd, "w");
     if (!output_file) {
-        fprintf(stderr, "Error: No se puede crear el archivo '%s'\n", output_filename);
+        close(fd);
+        unlink(temporal);
+        free(temporal);
         fclose(yyin);
         return 1;
     }
-    
+
     printf("Traduciendo '%s' a '%s'...\n", input_filename, output_filename);
-    
-    // Analizar el archivo
-    if (yyparse() == 0) {
-        printf("Traducción completada exitosamente.\n");
-    } else {
-        printf("Error durante la traducción.\n");
-        fclose(yyin);
-        fclose(output_file);
+    int fallo = yyparse() != 0 || ferror(yyin) || ferror(output_file);
+    if (fclose(output_file) != 0) fallo = 1;
+    fclose(yyin);
+    if (fallo || rename(temporal, output_filename) != 0) {
+        fprintf(stderr, "Error durante la traducción o la escritura de la salida.\n");
+        unlink(temporal);
+        free(temporal);
         return 1;
     }
-    
-    // Cerrar archivos
-    fclose(yyin);
-    fclose(output_file);
-    
+    free(temporal);
+    printf("Traducción completada exitosamente.\n");
     return 0;
 }
