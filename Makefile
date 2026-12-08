@@ -25,13 +25,15 @@ all: $(TARGET)
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ -lfl
 
-# Generar código C desde Bison (con supresión de warnings de conflictos)
-$(YACC_C) $(YACC_H): $(YACC_FILE)
-	$(BISON) -d $(YACC_FILE) 2>/dev/null || $(BISON) -d $(YACC_FILE)
+# Generar la cabecera y el analizador en una sola invocación
+$(YACC_C) $(YACC_H) &: $(YACC_FILE)
+	$(BISON) -d $(YACC_FILE)
 
 # Generar código C desde Flex 
 $(LEX_C): $(LEX_FILE) $(YACC_H)
 	$(FLEX) $(LEX_FILE)
+
+main.o: $(YACC_H)
 
 # Compilar archivos objeto
 %.o: %.c
@@ -47,7 +49,7 @@ distclean: clean
 
 # Ejecutar con archivo de prueba
 test: $(TARGET)
-	./$(TARGET) test.pas
+	python3 -m unittest discover -s pruebas -v
 
 # Instalar dependencias (Ubuntu/Debian)
 install-deps:
